@@ -32,7 +32,8 @@ runModelingWorkflow(
   n_chunks = 100L,
   parallel_cv = FALSE,
   verbose = FALSE,
-  rescore_min_seeds = 3L
+  rescore_min_seeds = 3L,
+  orb_export = c("minimal", "full", "none")
 )
 }
 \arguments{
@@ -154,6 +155,10 @@ retains completion progress and final summaries. Passed to \code{\link[=fitModel
 \item{rescore_min_seeds}{Minimum matched fitted real/shuffled seeds per vanilla drug, feature
 type, and encoding for rescoring; passed to \code{\link[=rescoreFeatures]{rescoreFeatures()}} as \code{min_seeds}. Default \code{3L}.
 Rescoring runs after fitting, so it may differ when resuming.}
+
+\item{orb_export}{Files to export: \code{"minimal"} (default), \code{"full"}, or
+\code{"none"}. See \code{\link[=exportORB]{exportORB()}}. Applies after fitting or array collection,
+and may be changed when resuming.}
 }
 \value{
 Preparation returns a plan with tasks, chunks and fit settings.
@@ -182,6 +187,8 @@ and durable model outputs in \verb{results/} (including \verb{models/} when
 \code{save_fits = TRUE} and \verb{merged/} from \code{\link[=exportMergedResults]{exportMergedResults()}}). Sparse stores
 and resume files are temporary in \verb{state/}; successful workflows remove them
 unless \code{save_state = TRUE}. amRdata's files are only read.
+By default, files for amRviz are exported to \verb{export/orb/} after fitting
+and rescoring. See \code{\link[=exportORB]{exportORB()}}.
 Live progress reports completed task counts and elapsed minutes:seconds.
 Progress and completion counts are also recorded as manifest events.
 }
