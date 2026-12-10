@@ -19,8 +19,8 @@
 #' `save_fits = TRUE` and `merged/` from [exportMergedResults()]). Sparse stores
 #' and resume files are temporary in `state/`; successful workflows remove them
 #' unless `save_state = TRUE`. amRdata's files are only read.
-#' By default, files for amRviz are exported to `export/orb/` after fitting
-#' and rescoring. See [exportORB()].
+#' After fitting and rescoring, the minimal export goes beside the source ORB
+#' in `<orb-name>-exports/<run-name>/`. See [exportORB()].
 #' Live progress reports completed task counts and elapsed minutes:seconds.
 #' Progress and completion counts are also recorded as manifest events.
 #'
@@ -126,7 +126,7 @@
 #'   Otherwise the `amr_fit` from [fitModels()]; every earlier stage's result can be
 #'   reached from it (`$built`, `$built$eligibility`, ...). `$rescoring` contains
 #'   the discovery result when available; `$rescoring_status` records the outcome.
-#'   MAGIC-ready tables are saved in `results/` once rescoring has run, and the rescoring tables in `results/rescoring/`, with
+#'   CRAP inputs are saved in `results/`. Rescoring results are in `results/rescoring/`, with
 #'   provenance and skip/empty reasons in the manifest. This uses returned-feature
 #'   ranking, not the separate candidate-aware scoring helper or network export.
 #'
@@ -191,7 +191,7 @@ runModelingWorkflow <- function(orb_dir = NULL,
     labels <- "real"
     if (missing(seeds)) seeds <- 123L
     message("Easy mode fits vanilla gene, protein, and Pfam domain models using one seed, ",
-            "without shuffled-label controls or MAGIC rescoring. ",
+            "without shuffled-label controls or CRAP rescoring. ",
             "We recommend following these runs with more rigorous analyses, ",
             "using 3 or more seeds, shuffled label controls, and additional features.")
   }
@@ -455,7 +455,7 @@ runModelingWorkflow <- function(orb_dir = NULL,
                  metrics = list(n_files = length(merged)))
 
   fit <- .rescoreWorkflow(fit, manifest_path, enabled = rescore && !easy_mode,
-                          reason = if (easy_mode) "Easy mode does not run MAGIC rescoring." else
+                          reason = if (easy_mode) "Easy mode does not run CRAP rescoring." else
                             "Feature rescoring was disabled with rescore = FALSE.",
                           min_seeds = rescore_min_seeds)
 
@@ -475,11 +475,11 @@ runModelingWorkflow <- function(orb_dir = NULL,
              notes = "results/notes.parquet",
              merged = "results/merged"),
         # Written by rescoring, so listed only when it ran far enough to write them.
-        if (file.exists(paths$magic_ready_performance)) {
-          list(magic_ready_performance = "results/magic_ready_performance.parquet")
+        if (file.exists(paths$crap_ready_performance)) {
+          list(crap_ready_performance = "results/crap_ready_performance.parquet")
         },
-        if (file.exists(paths$magic_ready_importance)) {
-          list(magic_ready_importance = "results/magic_ready_importance.parquet")
+        if (file.exists(paths$crap_ready_importance)) {
+          list(crap_ready_importance = "results/crap_ready_importance.parquet")
         }
       ),
       models = if (save_fits) "results/models" else NULL,
@@ -544,7 +544,11 @@ runModelingWorkflow <- function(orb_dir = NULL,
     .manifestStage(manifest_path, "export_orb", parameters = list(profile = orb_export),
                    outputs = file.path(fit$orb_export_path, "EXPORT.json"))
     .manifestArtifact(manifest_path, "orb_export", status = "ready",
-      details = list(profile = orb_export, directory = "export/orb", path_mode = "relative_to_manifest"))
+      details = list(
+        profile = orb_export,
+        directory = if (orb_export == "minimal") fit$orb_export_path else "export/orb",
+        path_mode = if (orb_export == "minimal") "absolute" else "relative_to_manifest"
+      ))
   }
   # Keep checkpoints until export finishes.
   if (!save_state) unlink(paths$state, recursive = TRUE)

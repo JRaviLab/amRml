@@ -165,7 +165,7 @@ Preparation returns a plan with tasks, chunks and fit settings.
 Otherwise the \code{amr_fit} from \code{\link[=fitModels]{fitModels()}}; every earlier stage's result can be
 reached from it (\verb{$built}, \verb{$built$eligibility}, ...). \verb{$rescoring} contains
 the discovery result when available; \verb{$rescoring_status} records the outcome.
-MAGIC-ready tables are saved in \verb{results/} once rescoring has run, and the rescoring tables in \verb{results/rescoring/}, with
+CRAP inputs are saved in \verb{results/}. Rescoring results are in \verb{results/rescoring/}, with
 provenance and skip/empty reasons in the manifest. This uses returned-feature
 ranking, not the separate candidate-aware scoring helper or network export.
 }
@@ -187,8 +187,8 @@ and durable model outputs in \verb{results/} (including \verb{models/} when
 \code{save_fits = TRUE} and \verb{merged/} from \code{\link[=exportMergedResults]{exportMergedResults()}}). Sparse stores
 and resume files are temporary in \verb{state/}; successful workflows remove them
 unless \code{save_state = TRUE}. amRdata's files are only read.
-By default, files for amRviz are exported to \verb{export/orb/} after fitting
-and rescoring. See \code{\link[=exportORB]{exportORB()}}.
+After fitting and rescoring, the minimal export goes beside the source ORB
+in \verb{<orb-name>-exports/<run-name>/}. See \code{\link[=exportORB]{exportORB()}}.
 Live progress reports completed task counts and elapsed minutes:seconds.
 Progress and completion counts are also recorded as manifest events.
 }

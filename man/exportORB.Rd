@@ -2,7 +2,7 @@
 % Please edit documentation in R/orb-export.R
 \name{exportORB}
 \alias{exportORB}
-\title{Export an ORB for amRviz}
+\title{Export a completed run for amRviz}
 \usage{
 exportORB(
   run_dir,
@@ -13,36 +13,34 @@ exportORB(
 )
 }
 \arguments{
-\item{run_dir}{Folder containing completed amRml results.}
+\item{run_dir}{Completed amRml run directory.}
 
-\item{out_dir}{Export folder. Default: \verb{<run_dir>/export/orb}.}
+\item{out_dir}{Where to write the export. Minimal exports go next to the
+source ORB, under \verb{<orb-name>-exports/<run-name>/}. Full exports default to
+\verb{<run_dir>/export/orb/}.}
 
-\item{profile}{Files to include. \code{"minimal"} keeps the files amRviz needs
-and the top 100 features per task. \code{"full"} includes the original data
-files and complete model results, including predictions and saved fits.
-Both omit temporary files and other runs.}
+\item{profile}{\code{"minimal"} (default) includes metadata, annotations, model
+results, rescoring, and up to 100 importance rows per task. \code{"full"}
+includes the full dataset and model results. Both include CRAP evidence
+when available.}
 
-\item{overwrite}{Replace an earlier export. Default: \code{FALSE}. Only exports
-created by this function can be replaced.}
+\item{overwrite}{Replace a previous export.}
 
-\item{orb_dir}{Source amRdata ORB. If \code{NULL}, find it from the run folder
-or its manifest.}
+\item{orb_dir}{Source amRdata ORB. Supply this if the run has moved and
+amRml cannot find its source ORB.}
 }
 \value{
-The exported ORB path, invisibly. Use it as amRviz's \code{results_root}.
+Invisibly, the absolute export path. Use it as \code{results_root} in
+amRviz.
 }
 \description{
-Exports an amRdata ORB and the results of one completed amRml run.
-The modeling workflow calls this after fitting and rescoring. Call it
-directly to export existing results.
+Bundle an amRdata ORB and one completed amRml run. The modeling workflow
+also calls this function after fitting or array collection.
 }
 \details{
-Results are placed under \verb{<out_dir>/amRml/<run>/}. Keep the exported folder
-together when moving or sharing it. Original manifests and a file list
-are included.
-
-Minimal exports are for visualization. Use the original data and results
-for new models or rescoring. Existing exports are kept if writing fails.
+Minimal exports are for visualization. CRAP evidence is prepared separately
+from the source run's rescoring tables and uses its saved settings. The
+importance limit applies to the regular model results table.
 }
 \examples{
 \dontrun{

@@ -45,7 +45,7 @@ interactive session). The newest completed run in the ORB's \verb{amRml/} folder
 fitted vanilla models on both real and shuffled labels is then reopened from disk
 and rescored. The run used is reported.
 
-MDR targets are excluded from MAGIC rescoring; label-specific coefficients
+MDR targets are excluded from CRAP rescoring; label-specific coefficients
 remain available in the native importance results.
 }
 \section{Output files}{
@@ -54,7 +54,7 @@ Every call writes its results; there is no option to skip it. Everything is writ
 run's \verb{results/} folder as Parquet files compressed with Zstandard.
 
 The per-seed calculations that need no threshold are saved as
-\code{results/magic_ready_performance.parquet} and \code{results/magic_ready_importance.parquet}. They are
+\code{results/crap_ready_performance.parquet} and \code{results/crap_ready_importance.parquet}. They are
 the run's merged results, for every scope, with columns added; every original column is
 unchanged. Thresholds are then filters over these columns.
 
@@ -66,13 +66,13 @@ them. They are built once per run and reused by later calls, whatever thresholds
 \code{results/performance.parquet} or \code{results/importance.parquet} is newer, that is, when the
 models have been refitted.
 \itemize{
-\item \code{magic_ready_performance.parquet} adds \code{shuffled_mcc}, \code{mcc_diff}, \code{feat_return_ratio}, and
+\item \code{crap_ready_performance.parquet} adds \code{shuffled_mcc}, \code{mcc_diff}, \code{feat_return_ratio}, and
 the shuffled background from \code{\link[=assessModelReliability]{assessModelReliability()}}: \code{mean_shuffled_mcc},
 \code{sd_shuffled_mcc}, \code{shuffled_upper} and \code{above_background}. These are set on real-label
 rows, and are \code{NA} where a seed has no shuffled counterpart. \code{above_background} is also \code{NA}
 where the seed cannot be assessed (an undefined MCC, or fewer than 2 shuffled MCCs to form
 the background), so \code{FALSE} always means assessed and not above the background.
-\item \code{magic_ready_importance.parquet} adds \code{variable_clean} (the name used by the ORB's
+\item \code{crap_ready_importance.parquet} adds \code{variable_clean} (the name used by the ORB's
 dyad relation), \code{contribution}, \code{rank}, \code{n_features}, \code{rank_score} and \code{cum_contrib}, set on
 real-label rows. A feature is in the core group when
 \code{cum_contrib - contribution < core_contribution_threshold}.

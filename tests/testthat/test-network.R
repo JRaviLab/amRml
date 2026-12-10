@@ -1,4 +1,4 @@
-testthat::test_that("MAGIC network cores include the crossing feature and conserve importance", {
+testthat::test_that("CRAP network cores include the crossing feature and conserve importance", {
   importance <- tibble::tibble(
     task_id = rep("fit1", 4),
     Variable = c("g3", "g1", "g4", "g2"),
@@ -67,7 +67,7 @@ testthat::test_that("network recurrence is separate from direct feature scores",
 testthat::test_that("task-based ORB network export preserves unsupported and shuffled evidence", {
   testthat::skip_if_not_installed("arrow")
   testthat::skip_if_not_installed("duckdb")
-  root <- tempfile("magic-network-test-")
+  root <- tempfile("crap-network-test-")
   run <- file.path(root, "run")
   orb <- file.path(root, "dataset", "orb")
   out <- file.path(root, "network")

@@ -57,8 +57,7 @@ test_that("normal workflow rescoring exports results and resumes without fitting
   expect_setequal(list.files(paths), c("optimal_models.parquet", "model_summary.parquet",
     "qualified_features.parquet", "qualified_dyads.parquet", "parameters.json"))
   expect_true(all(file.exists(file.path(args$out_dir, "results",
-    c("magic_ready_performance.parquet", "magic_ready_importance.parquet")))))
-  expect_false(dir.exists(file.path(args$out_dir, "magic")))
+    c("crap_ready_performance.parquet", "crap_ready_importance.parquet")))))
   manifest <- jsonlite::read_json(file.path(args$out_dir, "manifest.json"))
   expect_identical(manifest$artifacts$feature_rescoring$status, "ready")
   local_mocked_bindings(.fitModel = function(...) stop("must not refit"))
@@ -162,13 +161,13 @@ test_that("array collection rescores with the minimum saved at preparation", {
   expect_match(fit$rescoring_status$reason, "at least 4")
 })
 
-test_that("magic-ready tables keep every original column and add the per-seed calculations", {
+test_that("rescoring input tables keep every original column and add the per-seed calculations", {
   local_mocked_bindings(.tuningGrid = fxSmallGrid)
   args <- fxWorkflowArgs(fxRescoringOrb(), file.path(withr::local_tempdir(), "run"))
   fit <- do.call(runModelingWorkflow, args)
   paths <- .runPaths(fit$built$out_dir)
   merged <- file.path(paths$merged, c("all_perf.parquet", "all_top_features.parquet"))
-  ready <- c(paths$magic_ready_performance, paths$magic_ready_importance)
+  ready <- c(paths$crap_ready_performance, paths$crap_ready_importance)
 
   perf <- arrow::read_parquet(ready[[1]])
   top <- arrow::read_parquet(ready[[2]])
@@ -181,17 +180,17 @@ test_that("magic-ready tables keep every original column and add the per-seed ca
   expect_true(all(c("variable_clean", "contribution", "rank_score", "cum_contrib") %in% names(top)))
   manifest <- jsonlite::read_json(file.path(args$out_dir, "manifest.json"))
   expect_identical(manifest$artifacts$feature_rescoring$status, "ready")
-  expect_identical(manifest$artifacts$feature_rescoring$magic_ready$performance,
-                   "results/magic_ready_performance.parquet")
-  expect_identical(manifest$artifacts$feature_rescoring$magic_ready$importance,
-                   "results/magic_ready_importance.parquet")
-  expect_identical(manifest$artifacts$amRviz_input$results$magic_ready_performance,
-                   "results/magic_ready_performance.parquet")
-  expect_identical(manifest$artifacts$amRviz_input$results$magic_ready_importance,
-                   "results/magic_ready_importance.parquet")
+  expect_identical(manifest$artifacts$feature_rescoring$crap_ready$performance,
+                   "results/crap_ready_performance.parquet")
+  expect_identical(manifest$artifacts$feature_rescoring$crap_ready$importance,
+                   "results/crap_ready_importance.parquet")
+  expect_identical(manifest$artifacts$amRviz_input$results$crap_ready_performance,
+                   "results/crap_ready_performance.parquet")
+  expect_identical(manifest$artifacts$amRviz_input$results$crap_ready_importance,
+                   "results/crap_ready_importance.parquet")
 })
 
-test_that("a model with no importance does not stop the magic-ready export", {
+test_that("a model with no importance does not stop the rescoring input export", {
   local_mocked_bindings(.tuningGrid = fxSmallGrid)
   args <- fxWorkflowArgs(fxRescoringOrb(), file.path(withr::local_tempdir(), "run"))
   fit <- do.call(runModelingWorkflow, args)
@@ -208,14 +207,14 @@ test_that("a model with no importance does not stop the magic-ready export", {
   expect_true(all(is.na(ready$all_top_features$contribution[zero])))
 })
 
-test_that("magic-ready tables are built once and rebuilt only when the models are refitted", {
+test_that("rescoring input tables are built once and rebuilt only when the models are refitted", {
   local_mocked_bindings(.tuningGrid = fxSmallGrid)
   args <- fxWorkflowArgs(fxRescoringOrb(), file.path(withr::local_tempdir(), "run"))
   fit <- do.call(runModelingWorkflow, args)
   paths <- .runPaths(fit$built$out_dir)
-  ready <- c(paths$magic_ready_performance, paths$magic_ready_importance)
+  ready <- c(paths$crap_ready_performance, paths$crap_ready_importance)
   first <- file.mtime(ready)
-  expect_true(.magicReadyCurrent(fit$built$out_dir))
+  expect_true(.rescoringInputsCurrent(fit$built$out_dir))
 
   # Rescoring again, with a different threshold, reuses them.
   Sys.sleep(1.1)
@@ -225,7 +224,7 @@ test_that("magic-ready tables are built once and rebuilt only when the models ar
   # Refitted models write newer results, so the tables are rebuilt.
   Sys.sleep(1.1)
   Sys.setFileTime(paths$performance, Sys.time())
-  expect_false(.magicReadyCurrent(fit$built$out_dir))
+  expect_false(.rescoringInputsCurrent(fit$built$out_dir))
   rescoreFeatures(fit, MCC_threshold = 0.4)
   expect_true(all(file.mtime(ready) > first))
 })

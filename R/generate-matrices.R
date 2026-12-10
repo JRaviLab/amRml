@@ -78,7 +78,7 @@
   )
 }
 
-# Adding indexing ~magic~ to .variableFeatures(), avoids full scan feature table.
+# Index feature IDs for .variableFeatures().
 # Features vary if present in some, but not all, training genomes, or (for counts)
 # has different (positive) counts in every training genome
 .variableFeaturesIndexed <- function(store, train_ids, encoding) {
