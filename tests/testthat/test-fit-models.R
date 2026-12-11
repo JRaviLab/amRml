@@ -136,7 +136,6 @@ test_that("multiclass diagnostics do not report binary confusion counts or expec
 })
 
 test_that("a mixed workflow array preserves general CV parallelism through collection", {
-  local_mocked_bindings(.registerManifest = function(path) path)
   data <- fxLabelled(20)
   orb <- fxOrb(metadata = data$metadata, parquets = data$parquets)
   out <- file.path(withr::local_tempdir(), "parallel-cv-array")
