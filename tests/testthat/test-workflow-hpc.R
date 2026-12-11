@@ -1,5 +1,5 @@
 test_that("HPC stages preserve workflow settings, fit chunks and finish without refitting", {
-  local_mocked_bindings(.tuningGrid = fxSmallGrid, .registerManifest = function(path) path)
+  local_mocked_bindings(.tuningGrid = fxSmallGrid)
   orb <- fxOrb(metadata = fxRows(20, 20), parquets = list(gene_count = fxSignalGenes(20, 20)))
   out <- file.path(withr::local_tempdir(), "run with 'quotes'")
   commands <- list()

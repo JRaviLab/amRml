@@ -16,8 +16,8 @@
     performance = file.path(out_dir, "results", "performance.parquet"),
     importance = file.path(out_dir, "results", "importance.parquet"),
     predictions = file.path(out_dir, "results", "predictions.parquet"),
-    magic_ready_performance = file.path(out_dir, "results", "magic_ready_performance.parquet"),
-    magic_ready_importance = file.path(out_dir, "results", "magic_ready_importance.parquet"),
+    crap_ready_performance = file.path(out_dir, "results", "crap_ready_performance.parquet"),
+    crap_ready_importance = file.path(out_dir, "results", "crap_ready_importance.parquet"),
     rescoring = file.path(out_dir, "results", "rescoring"),
     notes = file.path(out_dir, "results", "notes.parquet"),
     models = file.path(out_dir, "results", "models"),
@@ -40,24 +40,47 @@
 .manifestGitInfo <- function(base_dir = ".") {
   git <- Sys.which("git")
   if (!nzchar(git)) return(list(available = FALSE))
-  run <- function(args) tryCatch(
-    suppressWarnings(system2(
-      git, c("-C", shQuote(base_dir), args), stdout = TRUE, stderr = FALSE
-    )),
-    error = function(e) character()
-  )
+  run <- function(args) {
+    output <- tryCatch(
+      suppressWarnings(system2(
+        git, c("-C", shQuote(base_dir), args), stdout = TRUE, stderr = FALSE
+      )),
+      error = function(e) NULL
+    )
+    if (!is.null(attr(output, "status"))) return(NULL)
+    output
+  }
   inside <- run(c("rev-parse", "--is-inside-work-tree"))
   if (!length(inside) || trimws(inside[[1]]) != "true") {
     return(list(available = TRUE, repository = FALSE))
   }
   commit <- run(c("rev-parse", "HEAD"))
   branch <- run(c("rev-parse", "--abbrev-ref", "HEAD"))
+  dirty <- run(c("status", "--porcelain"))
   list(
     available = TRUE, repository = TRUE,
     commit = if (length(commit)) trimws(commit[[1]]) else NA_character_,
     branch = if (length(branch)) trimws(branch[[1]]) else NA_character_,
-    dirty = length(run(c("status", "--porcelain"))) > 0L
+    dirty = if (is.null(dirty)) NA else length(dirty) > 0L
   )
+}
+
+# Record the loaded package's source independently of the working directory.
+.manifestAmRmlSource <- function(package_path = getNamespaceInfo("amRml", "path")) {
+  if (!file.exists(file.path(package_path, "Meta", "package.rds"))) {
+    git <- .manifestGitInfo(package_path)
+    return(list(
+      type = "checkout",
+      commit = git$commit %||% NA_character_,
+      dirty = git$dirty %||% NA
+    ))
+  }
+
+  fields <- c("RemoteSha", "GithubSHA1")
+  metadata <- utils::packageDescription("amRml", lib.loc = dirname(package_path), fields = fields)
+  candidates <- trimws(as.character(unlist(metadata, use.names = FALSE)))
+  sha <- candidates[!is.na(candidates) & grepl("^[[:xdigit:]]{7,64}$", candidates)]
+  list(type = "installed", build_sha = if (length(sha)) sha[[1L]] else NA_character_)
 }
 
 .manifestPackageVersions <- function() {
@@ -99,7 +122,8 @@
     command = commandArgs(trailingOnly = FALSE), working_directory = getwd(),
     host = as.list(Sys.info()),
     r = list(version = R.version.string, platform = R.version$platform),
-    git = .manifestGitInfo(), packages = .manifestPackageVersions(),
+    git = .manifestGitInfo(), amRml_source = .manifestAmRmlSource(),
+    packages = .manifestPackageVersions(),
     parameters = parameters, stages = list(), events = list()
   )
 }
@@ -210,20 +234,4 @@
   }
   .manifestWrite(manifest, path)
   invisible(path)
-}
-
-.registerManifest <- function(path) {
-  manifest <- jsonlite::read_json(path, simplifyVector = FALSE)
-  rname <- paste("amR_ml_manifest", manifest$dataset_id, manifest$manifest_id, sep = "_")
-  bfc <- BiocFileCache::BiocFileCache(ask = FALSE)
-  hit <- BiocFileCache::bfcquery(bfc, query = rname, field = "rname", exact = TRUE)
-  if (!nrow(hit)) {
-    BiocFileCache::bfcadd(
-      bfc, rname = rname, fpath = normalizePath(path), rtype = "local",
-      action = "asis", progress = FALSE
-    )
-  } else if (!identical(normalizePath(hit$rpath[[1]], mustWork = FALSE), normalizePath(path))) {
-    BiocFileCache::bfcupdate(bfc, hit$rid[[1]], rpath = normalizePath(path), rname = rname)
-  }
-  invisible(rname)
 }

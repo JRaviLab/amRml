@@ -50,7 +50,7 @@
 # core group. Use all successful fitted tasks to count seeds, including those
 # where a feature was not returned. These tables cannot distinguish an eligible
 # zero coefficient from a feature that was unavailable to the model; the final
-# candidate-aware MAGIC score requires a separate candidate inventory.
+# candidate-aware CRAP score requires a separate candidate inventory.
 .summarizeNetworkNodes <- function(rows, fitted) {
   groups <- c("unit", "target", "labels", "encoding", "feature_type")
   fits <- fitted |>
@@ -91,7 +91,7 @@
   }))
 }
 
-#' Export MAGIC gene-protein cluster networks for amRviz
+#' Export CRAP gene-protein cluster networks for amRviz
 #'
 #' Build a fixed ORB dyad graph with real and shuffled feature evidence, model
 #' reliability, and separate connected functional annotations. Paired dyads
@@ -512,7 +512,7 @@ exportNetwork <- function(run_dir, orb_dir, out_dir,
   .writeNetworkManifest(out_dir, run_dir, orb_dir, export_run, core_threshold,
                         metadata, pairs)
 
-  message("MAGIC network export: ", nrow(pairs), " fixed dyads; ",
+  message("CRAP network export: ", nrow(pairs), " fixed dyads; ",
           sum(real$high_priority), " high-priority dyad/encoding records (",
           sum(by_target$n_distinct_high_priority_dyads), " distinct dyads).\n",
           "Outputs: ", out_dir)

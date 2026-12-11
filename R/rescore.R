@@ -194,23 +194,21 @@
   list(all_perf = tibble::as_tibble(perf), all_top_features = tibble::as_tibble(top))
 }
 
-# Whether the MAGIC-ready tables are already current: both exist and neither is older than the
-# run's native performance and importance results, which are rewritten whenever the models are
-# refitted. Thresholds and `min_seeds` do not matter, so changing them does not rebuild.
-.magicReadyCurrent <- function(run_dir) {
+# Rebuild rescoring inputs when the underlying model results change.
+.rescoringInputsCurrent <- function(run_dir) {
   paths <- .runPaths(run_dir)
-  ready <- c(paths$magic_ready_performance, paths$magic_ready_importance)
+  ready <- c(paths$crap_ready_performance, paths$crap_ready_importance)
   source <- c(paths$performance, paths$importance)
   all(file.exists(ready, source)) && min(file.mtime(ready)) >= max(file.mtime(source))
 }
 
-# Write the complete tables as `results/magic_ready_performance.parquet` and
-# `results/magic_ready_importance.parquet`, from every scope in the merged results, unless they
+# Write the complete tables as `results/crap_ready_performance.parquet` and
+# `results/crap_ready_importance.parquet`, from every scope in the merged results, unless they
 # are already current. Returns both paths.
-.writeMagicReady <- function(merged, run_dir) {
+.writeRescoringInputs <- function(merged, run_dir) {
   paths <- .runPaths(run_dir)
-  targets <- c(paths$magic_ready_performance, paths$magic_ready_importance)
-  if (.magicReadyCurrent(run_dir)) return(targets)
+  targets <- c(paths$crap_ready_performance, paths$crap_ready_importance)
+  if (.rescoringInputsCurrent(run_dir)) return(targets)
 
   tables <- .completeRescoring(merged[[1L]], merged[[2L]])
   dir.create(paths$results, recursive = TRUE, showWarnings = FALSE)
@@ -220,7 +218,7 @@
     .writeParquet(tables[[i]], partial)
     file.rename(partial, targets[[i]])
   }
-  rlang::inform(paste0("MAGIC-ready tables written to: ", paths$results))
+  rlang::inform(paste0("Rescoring inputs written to: ", paths$results))
   targets
 }
 
@@ -279,7 +277,7 @@
 #' @param ... Feature rescoring's thresholds, passed to [runFeatureDyadDiscovery()].
 #'
 #' @details
-#' MDR targets are excluded from MAGIC rescoring; label-specific coefficients
+#' MDR targets are excluded from CRAP rescoring; label-specific coefficients
 #' remain available in the native importance results.
 #'
 #' @return The `feature_dyad_discovery` list from [runFeatureDyadDiscovery()]. Its
@@ -290,7 +288,7 @@
 #' run's `results/` folder as Parquet files compressed with Zstandard.
 #'
 #' The per-seed calculations that need no threshold are saved as
-#' `results/magic_ready_performance.parquet` and `results/magic_ready_importance.parquet`. They are
+#' `results/crap_ready_performance.parquet` and `results/crap_ready_importance.parquet`. They are
 #' the run's merged results, for every scope, with columns added; every original column is
 #' unchanged. Thresholds are then filters over these columns.
 #'
@@ -302,13 +300,13 @@
 #' `results/performance.parquet` or `results/importance.parquet` is newer, that is, when the
 #' models have been refitted.
 #' \itemize{
-#'   \item `magic_ready_performance.parquet` adds `shuffled_mcc`, `mcc_diff`, `feat_return_ratio`, and
+#'   \item `crap_ready_performance.parquet` adds `shuffled_mcc`, `mcc_diff`, `feat_return_ratio`, and
 #'   the shuffled background from [assessModelReliability()]: `mean_shuffled_mcc`,
 #'   `sd_shuffled_mcc`, `shuffled_upper` and `above_background`. These are set on real-label
 #'   rows, and are `NA` where a seed has no shuffled counterpart. `above_background` is also `NA`
 #'   where the seed cannot be assessed (an undefined MCC, or fewer than 2 shuffled MCCs to form
 #'   the background), so `FALSE` always means assessed and not above the background.
-#'   \item `magic_ready_importance.parquet` adds `variable_clean` (the name used by the ORB's
+#'   \item `crap_ready_importance.parquet` adds `variable_clean` (the name used by the ORB's
 #'   dyad relation), `contribution`, `rank`, `n_features`, `rank_score` and `cum_contrib`, set on
 #'   real-label rows. A feature is in the core group when
 #'   `cum_contrib - contribution < core_contribution_threshold`.
@@ -413,14 +411,7 @@ rescoreFeatures <- function(fit = NULL, orb_dir = NULL, run_dir = NULL, ..., min
 
   # Use only representations with sufficient paired & fitted seeds
   scope_keys <- c("species", "drug_label", "drug_or_class", "feature_type", "feature_subtype")
-  metadata <- .exportMetadata(fit)
-  metadata$matrix_id <- fit$tasks$matrix_id
-  eligible <- metadata[metadata$matrix_id %in% scopes$matrix_id, ]
-  eligible <- eligible[!duplicated(eligible[c("unit", "target", "feature_type", "encoding")]), ]
-  allowed <- tibble::tibble(
-    drug_label = eligible$unit, drug_or_class = eligible$target,
-    feature_type = eligible$feature_type, feature_subtype = eligible$encoding
-  )
+  allowed <- .rescoreRepresentations(fit, scopes)
   selected <- lapply(merged, function(path) {
     dplyr::semi_join(arrow::read_parquet(normalizePath(path)), allowed,
                      by = scope_keys[-1L])
@@ -472,7 +463,7 @@ rescoreFeatures <- function(fit = NULL, orb_dir = NULL, run_dir = NULL, ..., min
 
   # Threshold-independent, so saved even when the thresholds leave nothing, and kept until the
   # run's models change.
-  .writeMagicReady(all_merged, run_folder)
+  .writeRescoringInputs(all_merged, run_folder)
 
   result <- runFeatureDyadDiscovery(
     all_top_features_parquet = merged[[2]],
@@ -501,6 +492,13 @@ rescoreFeatures <- function(fit = NULL, orb_dir = NULL, run_dir = NULL, ..., min
     dplyr::filter(n_paired_seeds >= min_seeds)
 }
 
+.rescoreRepresentations <- function(fit, scopes) {
+  metadata <- .exportMetadata(fit)
+  metadata[fit$tasks$matrix_id %in% scopes$matrix_id, ] |>
+    dplyr::distinct(drug_label = .data$unit, drug_or_class = .data$target,
+                    .data$feature_type, feature_subtype = .data$encoding)
+}
+
 # Empty outcomes are distinct from failures!
 .noRescoringEvidence <- function(message) {
   rlang::abort(message, class = "amrml_no_rescoring_evidence")
@@ -513,7 +511,7 @@ rescoreFeatures <- function(fit = NULL, orb_dir = NULL, run_dir = NULL, ..., min
   outputs <- character()
   if (enabled && !nrow(scopes)) {
     reason <- paste0(
-      "MAGIC needs at least ", min_seeds,
+      "CRAP needs at least ", min_seeds,
       " fitted vanilla real/shuffled seed pairs per drug, feature type, and encoding."
     )
   }
@@ -527,9 +525,9 @@ rescoreFeatures <- function(fit = NULL, orb_dir = NULL, run_dir = NULL, ..., min
     status <- if (is.null(result)) "empty" else "success"
     if (!is.null(result)) {
       paths <- .runPaths(fit$built$out_dir)
-      outputs <- c(paths$magic_ready_performance, paths$magic_ready_importance,
+      outputs <- c(paths$crap_ready_performance, paths$crap_ready_importance,
                    list.files(paths$rescoring, full.names = TRUE))
-      reason <- "MAGIC feature/dyad rescoring completed."
+      reason <- "CRAP rescoring complete."
     }
   }
   .manifestStage(manifest_path, "rescore_features", status = status,
@@ -539,9 +537,9 @@ rescoreFeatures <- function(fit = NULL, orb_dir = NULL, run_dir = NULL, ..., min
                     status = if (status == "success") "ready" else status,
                     details = list(directory = if (status == "success") "results/rescoring" else NULL,
                                    # Written by this run's call, so not listed when it was skipped
-                                   magic_ready = if (status %in% c("success", "empty")) list(
-                                     performance = "results/magic_ready_performance.parquet",
-                                     importance = "results/magic_ready_importance.parquet"),
+                                   crap_ready = if (status %in% c("success", "empty")) list(
+                                     performance = "results/crap_ready_performance.parquet",
+                                     importance = "results/crap_ready_importance.parquet"),
                                    path_mode = "relative_to_manifest", reason = reason,
                                    min_paired_seeds = min_seeds,
                                    scoring = "Returned-feature ranking; candidate-aware scoring is not applied."))

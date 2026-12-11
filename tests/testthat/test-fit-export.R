@@ -122,8 +122,7 @@ test_that("workflow resume finishes a failed export without refitting", {
   expect_error(suppressWarnings(do.call(runModelingWorkflow, args)), "injected export")
   local_mocked_bindings(exportMergedResults = exporter,
                        .fitModel = function(...) stop("completed models must not refit"),
-                       .selectORB = function(...) stop("resume must use saved ORB"),
-                       .registerManifest = function(path) path)
+                       .selectORB = function(...) stop("resume must use saved ORB"))
   resume_args <- args
   resume_args$orb_dir <- NULL
   expect_error(do.call(runModelingWorkflow, c(resume_args,
@@ -144,6 +143,10 @@ test_that("workflow resume finishes a failed export without refitting", {
   expect_true(all(file.exists(file.path("run", "results", "merged",
                      c("all_perf.parquet", "all_top_features.parquet")))))
   expect_setequal(list.files("run"), c("diagnostics", "manifest.json", "metadata", "results"))
+  source_orb <- normalizePath(orb, winslash = "/")
+  expected_export <- file.path(dirname(source_orb), paste0(basename(source_orb), "-exports"), "run")
+  expect_identical(fit$orb_export_path, expected_export)
+  expect_true(file.exists(file.path(expected_export, "EXPORT.json")))
   manifest <- jsonlite::read_json(file.path("run", "manifest.json"), simplifyVector = FALSE)
   expect_identical(manifest$manifest_type, "amR_ml")
   matrix_stage <- Filter(

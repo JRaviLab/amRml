@@ -1,4 +1,4 @@
-test_that("MAGIC network export excludes new and legacy MDR targets", {
+test_that("CRAP network export excludes new and legacy MDR targets", {
   root <- withr::local_tempdir()
   run <- file.path(root, "run")
   orb <- file.path(root, "dataset", "orb")

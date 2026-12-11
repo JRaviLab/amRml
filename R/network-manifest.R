@@ -73,7 +73,7 @@
         coverage = list(
           all_dyads_retained = TRUE, all_returned_features_retained = TRUE,
           annotation_context = "All protein endpoints, independent of default priority cutoffs.",
-          limitations = "Candidate availability and zero coefficients are not inventoried; candidate-aware MAGIC scores cannot be reconstructed.",
+          limitations = "Candidate availability and zero coefficients are not inventoried; candidate-aware CRAP scores cannot be reconstructed.",
           flag_names = "Fields ending in robust75 retain their historical names; the actual core cutoff is defaults.core_threshold."
         )
       )

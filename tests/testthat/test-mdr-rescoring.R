@@ -1,4 +1,4 @@
-test_that("MAGIC eligibility excludes both MDR targets without changing drug/class pairs", {
+test_that("CRAP eligibility excludes both MDR targets without changing drug/class pairs", {
   listed <- fxFitTasks()
   matrices <- listed$built$matrices
   drug <- matrices[1, ]

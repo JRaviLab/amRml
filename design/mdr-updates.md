@@ -9,7 +9,7 @@ below and the code in this PR.
 - `vanilla` now selects drug and drug class models, while `mdr` selects MDR models.
 - MDR runs only in `mdr` mode. Stratified, cross-test and leave-one-out modes all 
   exclude MDR. The computational cost and model assumptiondon't justify their inclusion.
-- MAGIC rescoring and network export will remain limited to vanilla drug/class
+- CRAP rescoring and network export will remain limited to vanilla drug/class
   models for now. Native MDR coefficients retain their labels. Further MDR scoring
   and label handling require dedicated PRs!
 - Optional parallel CV now changes execution only. Tuning candidates, including

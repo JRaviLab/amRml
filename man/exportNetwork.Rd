@@ -2,7 +2,7 @@
 % Please edit documentation in R/network.R
 \name{exportNetwork}
 \alias{exportNetwork}
-\title{Export MAGIC gene-protein cluster networks for amRviz}
+\title{Export CRAP gene-protein cluster networks for amRviz}
 \usage{
 exportNetwork(run_dir, orb_dir, out_dir, core_threshold = 0.75)
 }

@@ -19,6 +19,8 @@
 #' `save_fits = TRUE` and `merged/` from [exportMergedResults()]). Sparse stores
 #' and resume files are temporary in `state/`; successful workflows remove them
 #' unless `save_state = TRUE`. amRdata's files are only read.
+#' After fitting and rescoring, the minimal export goes beside the source ORB
+#' in `<orb-name>-exports/<run-name>/`. See [exportORB()].
 #' Live progress reports completed task counts and elapsed minutes:seconds.
 #' Progress and completion counts are also recorded as manifest events.
 #'
@@ -72,6 +74,9 @@
 #'   `c(123L, 456L, 789L)`; easy mode defaults to `123L`.
 #' @param labels `"real"`, `"shuffled"` or both (the default), passed to
 #'   [expandTasks()]. 
+#' @param orb_export Files to export: `"minimal"` (default), `"full"`, or
+#'   `"none"`. See [exportORB()]. Applies after fitting or array collection,
+#'   and may be changed when resuming.
 #' @param save_fits Retain fitted model RDS files. Default `FALSE`.
 #' @param save_state Retain internal RDS matrix stores and resume state after a
 #'   successful workflow. Default `FALSE`; failed or interrupted workflows keep
@@ -121,7 +126,7 @@
 #'   Otherwise the `amr_fit` from [fitModels()]; every earlier stage's result can be
 #'   reached from it (`$built`, `$built$eligibility`, ...). `$rescoring` contains
 #'   the discovery result when available; `$rescoring_status` records the outcome.
-#'   MAGIC-ready tables are saved in `results/` once rescoring has run, and the rescoring tables in `results/rescoring/`, with
+#'   CRAP inputs are saved in `results/`. Rescoring results are in `results/rescoring/`, with
 #'   provenance and skip/empty reasons in the manifest. This uses returned-feature
 #'   ranking, not the separate candidate-aware scoring helper or network export.
 #'
@@ -161,9 +166,11 @@ runModelingWorkflow <- function(orb_dir = NULL,
                                 rescore = TRUE,
                                 execution = c("fit", "prepare", "collect"),
                                 n_chunks = 100L, parallel_cv = FALSE, verbose = FALSE,
-                                rescore_min_seeds = 3L) {
+                                rescore_min_seeds = 3L,
+                                orb_export = c("minimal", "full", "none")) {
   call <- rlang::current_env()
   started <- Sys.time()
+  orb_export <- match.arg(orb_export)
   .checkArgFlag(parallel_cv, "parallel_cv", call = call)
   .checkArgFlag(verbose, "verbose", call = call)
   .checkArgFlag(easy_mode, "easy_mode", call = call)
@@ -184,7 +191,7 @@ runModelingWorkflow <- function(orb_dir = NULL,
     labels <- "real"
     if (missing(seeds)) seeds <- 123L
     message("Easy mode fits vanilla gene, protein, and Pfam domain models using one seed, ",
-            "without shuffled-label controls or MAGIC rescoring. ",
+            "without shuffled-label controls or CRAP rescoring. ",
             "We recommend following these runs with more rigorous analyses, ",
             "using 3 or more seeds, shuffled label controls, and additional features.")
   }
@@ -223,6 +230,9 @@ runModelingWorkflow <- function(orb_dir = NULL,
       ), call = call)
     }
     saved <- readRDS(snapshot)
+    if (missing(orb_export)) orb_export <- saved$settings$orb_export %||% "minimal"
+    # Export options can change when resuming.
+    saved$settings$orb_export <- orb_export
     # The normal default changed from one seed to three. Reuse the saved seeds
     # when the caller omits them, including for legacy interrupted workflows.
     if (missing(seeds) && !easy_mode) seeds <- saved$settings$seeds
@@ -242,7 +252,8 @@ runModelingWorkflow <- function(orb_dir = NULL,
     min_fold_minority = min_fold_minority, min_analysis_minority = min_analysis_minority,
     reuse_fits = reuse_fits, feature_types = feature_types, save_fits = save_fits,
         min_mdr_label_genomes = min_mdr_label_genomes, mdr_min_classes = mdr_min_classes,
-    save_state = save_state, easy_mode = easy_mode, rescore = rescore
+    save_state = save_state, easy_mode = easy_mode, rescore = rescore,
+    orb_export = orb_export
   )
   # Legacy snapshots already have an eligibility plan. Preserve their settings
   # when resuming without an explicit request to change the new CV thresholds.
@@ -444,11 +455,9 @@ runModelingWorkflow <- function(orb_dir = NULL,
                  metrics = list(n_files = length(merged)))
 
   fit <- .rescoreWorkflow(fit, manifest_path, enabled = rescore && !easy_mode,
-                          reason = if (easy_mode) "Easy mode does not run MAGIC rescoring." else
+                          reason = if (easy_mode) "Easy mode does not run CRAP rescoring." else
                             "Feature rescoring was disabled with rescore = FALSE.",
                           min_seeds = rescore_min_seeds)
-
-  if (!save_state) unlink(paths$state, recursive = TRUE)
 
   .manifestArtifact(
     manifest_path, "amRviz_input", status = "ready",
@@ -466,11 +475,11 @@ runModelingWorkflow <- function(orb_dir = NULL,
              notes = "results/notes.parquet",
              merged = "results/merged"),
         # Written by rescoring, so listed only when it ran far enough to write them.
-        if (file.exists(paths$magic_ready_performance)) {
-          list(magic_ready_performance = "results/magic_ready_performance.parquet")
+        if (file.exists(paths$crap_ready_performance)) {
+          list(crap_ready_performance = "results/crap_ready_performance.parquet")
         },
-        if (file.exists(paths$magic_ready_importance)) {
-          list(magic_ready_importance = "results/magic_ready_importance.parquet")
+        if (file.exists(paths$crap_ready_importance)) {
+          list(crap_ready_importance = "results/crap_ready_importance.parquet")
         }
       ),
       models = if (save_fits) "results/models" else NULL,
@@ -478,16 +487,6 @@ runModelingWorkflow <- function(orb_dir = NULL,
       feature_types = I(unique(built$matrices$feature_type)),
       encodings = I(unique(built$matrices$encoding)),
       parquet_compression = "zstd"
-    )
-  )
-  .manifestArtifact(
-    manifest_path, "resume_state", status = if (save_state) "ready" else "removed",
-    details = list(
-      producer = "amRml", producer_run_id = producer_run_id,
-      directory = "state", workflow = "state/workflow.rds",
-      matrix_index = "state/matrix_index.rds", feature_stores = "state/features",
-      completion_receipt = "state/fit-completion.rds", rds_compression = "none",
-      retained = save_state
     )
   )
   summary <- sprintf("Modeling workflow complete: %d of %d models fitted; %d failed. %s elapsed.",
@@ -539,7 +538,31 @@ runModelingWorkflow <- function(orb_dir = NULL,
     elapsed_seconds = as.numeric(difftime(Sys.time(), started, units = "secs"))
   ))
   .manifestFinish(manifest_path, status = "success")
-  
+  if (orb_export != "none") {
+    fit$orb_export_path <- exportORB(out_dir, profile = orb_export,
+                                    overwrite = overwrite || resume, orb_dir = orb$directory)
+    .manifestStage(manifest_path, "export_orb", parameters = list(profile = orb_export),
+                   outputs = file.path(fit$orb_export_path, "EXPORT.json"))
+    .manifestArtifact(manifest_path, "orb_export", status = "ready",
+      details = list(
+        profile = orb_export,
+        directory = if (orb_export == "minimal") fit$orb_export_path else "export/orb",
+        path_mode = if (orb_export == "minimal") "absolute" else "relative_to_manifest"
+      ))
+  }
+  # Keep checkpoints until export finishes.
+  if (!save_state) unlink(paths$state, recursive = TRUE)
+
+  .manifestArtifact(
+    manifest_path, "resume_state", status = if (save_state) "ready" else "removed",
+    details = list(
+      producer = "amRml", producer_run_id = producer_run_id,
+      directory = "state", workflow = "state/workflow.rds",
+      matrix_index = "state/matrix_index.rds", feature_stores = "state/features",
+      completion_receipt = "state/fit-completion.rds", rds_compression = "none",
+      retained = save_state
+    )
+  )
   run_failed <- FALSE
   
   message(
@@ -549,5 +572,6 @@ runModelingWorkflow <- function(orb_dir = NULL,
     out_dir
   )
   
+  if (!is.null(fit$orb_export_path)) message("Exported ORB (", orb_export, "): ", fit$orb_export_path)
   invisible(fit)
 }

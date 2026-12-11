@@ -107,7 +107,7 @@ test_that("MDR coefficients retain labels in native results and stay out of bina
   expect_identical(fit$importance, native)
   expect_equal(arrow::read_parquet(file.path(fit$built$out_dir, "results", "importance.parquet")), native)
 
-  # Complete MDR pairs stay out of MAGIC, including legacy vanilla MDR results.
+  # Complete MDR pairs stay out of CRAP rescoring, including legacy vanilla MDR results.
   paired <- expandTasks(fit$built, seeds = 1:3, labels = c("real", "shuffled"))
   fit$tasks <- paired$tasks
   fit$tasks$status <- "fitted"
@@ -136,7 +136,6 @@ test_that("multiclass diagnostics do not report binary confusion counts or expec
 })
 
 test_that("a mixed workflow array preserves general CV parallelism through collection", {
-  local_mocked_bindings(.registerManifest = function(path) path)
   data <- fxLabelled(20)
   orb <- fxOrb(metadata = data$metadata, parquets = data$parquets)
   out <- file.path(withr::local_tempdir(), "parallel-cv-array")

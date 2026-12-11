@@ -87,7 +87,7 @@ test_that("array settings and CPU budgets are checked before fitting", {
 })
 
 test_that("prepared workflow arrays finish merged exports and cleanup", {
-  local_mocked_bindings(.tuningGrid = fxSmallGrid, .registerManifest = function(path) path)
+  local_mocked_bindings(.tuningGrid = fxSmallGrid)
   orb <- fxOrb(metadata = fxRows(20, 20), parquets = list(gene_count = fxSignalGenes(20, 20)))
   out <- file.path(withr::local_tempdir(), "run")
   plan <- suppressWarnings(runModelingWorkflow(
@@ -151,7 +151,7 @@ test_that("the default workflow stays local when SLURM variables are present", {
   withr::local_envvar(SLURM_ARRAY_TASK_ID = "not-an-array-id",
                      SLURM_CPUS_PER_TASK = "not-a-cpu-count")
   local_mocked_bindings(
-    .tuningGrid = fxSmallGrid, .registerManifest = function(path) path,
+    .tuningGrid = fxSmallGrid,
     runTaskChunk = function(...) stop("default workflow must stay local"),
     collectTaskArray = function(...) stop("default workflow must stay local")
   )
